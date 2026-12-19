@@ -1,0 +1,62 @@
+/* Dynamic Color (M3) -- DIBANGKITKAN OTOMATIS, JANGAN EDIT MANUAL.
+ * Dibuat dari gambar: manual:#ff7700
+ * Diperbarui: 2026-10-19T10:55:08+07:00 */
+:root {
+  --color-primary: #9b4600;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #ffdbc9;
+  --color-on-primary-container: #331200;
+  --color-secondary: #765847;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #ffdbc9;
+  --color-on-secondary-container: #2b160a;
+  --color-tertiary: #626032;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #e9e5ab;
+  --color-on-tertiary-container: #1e1c00;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #410002;
+  --color-surface: #fffbff;
+  --color-on-surface: #201a17;
+  --color-surface-variant: #f4ded4;
+  --color-on-surface-variant: #52443c;
+  --color-outline: #85746b;
+  --color-outline-variant: #d7c2b8;
+  --grad-hero: linear-gradient(135deg, #201a17 0%, #763300 48%, #5c4131 100%);
+  --grad-card-head: linear-gradient(90deg, #201a17 0%, #763300 62%, #5c4131 100%);
+  --color-secondary-fixed: #e9e5ab;
+  --color-on-secondary-fixed: #1e1c00;
+  --color-primary-fixed: #ffdbc9;
+  --color-on-primary-fixed: #331200;
+  --color-brand: #9b4600;
+  --color-brand-deep: #201a17;
+  --color-brand-mid: #763300;
+  --color-brand-soft: #ffdbc9;
+  --color-brand-softer: #331200;
+  --color-gold-softdim: #e9e5ab;
+  --color-gold-soft: #e9e5ab;
+  --md-sys-color-primary: #9b4600;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #ffdbc9;
+  --md-sys-color-on-primary-container: #331200;
+  --md-sys-color-secondary: #765847;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #ffdbc9;
+  --md-sys-color-on-secondary-container: #2b160a;
+  --md-sys-color-tertiary: #626032;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #e9e5ab;
+  --md-sys-color-on-tertiary-container: #1e1c00;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
+  --md-sys-color-surface: #fffbff;
+  --md-sys-color-on-surface: #201a17;
+  --md-sys-color-surface-variant: #f4ded4;
+  --md-sys-color-on-surface-variant: #52443c;
+  --md-sys-color-outline: #85746b;
+  --md-sys-color-outline-variant: #d7c2b8;
+}

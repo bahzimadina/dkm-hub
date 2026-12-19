@@ -1,0 +1,107 @@
+/* app.css – gaya statis lama.
+   ⚠️ SELURUH isi dibungkus @layer base (2026-09-29): berkas ini TIDAK diproses
+   Tailwind, dan tanpa lapisan ia MENGALAHKAN semua utility Tailwind v4
+   (@layer utilities) — reset `* { margin:0; padding:0 }` pernah membuat
+   mx-auto / m-* / p-* mati di halaman /app. Reset margin/padding diserahkan
+   ke preflight Tailwind. Layout app-mobile sudah tidak memuat berkas ini. */
+@layer base {
+
+/* app.css – Custom responsive utilities and premium design styles */
+
+/* Mobile‑first reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.5;
+  background-color: var(--color-background, #F1F5F9);
+  color: var(--color-text, #1f2937);
+}
+
+/* CSS Custom Properties – Primary palette */
+:root {
+  --color-emerald: #003626;
+  --color-emerald-light: #164E3B;
+  --color-emerald-bright: #1B6D4F;
+  --color-emerald-dark: #002116;
+  --color-primary: #003626;
+  --color-primary-light: #164E3B;
+  --color-background: #F1F5F9;
+  --color-surface: #ffffff;
+  --color-muted: #64748b;
+  --color-accent-amber: #E9C176;
+  --color-accent-gold: #D97706;
+  --color-accent-peach: #E0A96D;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #1e293b;
+    --color-surface: #0f172a;
+    --color-text: #e2e8f0;
+  }
+}
+
+/* Utility classes */
+.flex-center { display: flex; justify-content: center; align-items: center; }
+.gap-2 { gap: 0.5rem; }
+.text-sm { font-size: 0.875rem; }
+.text-base { font-size: 1rem; }
+.rounded-xl { border-radius: 0.75rem; }
+.rounded-2xl { border-radius: 1rem; }
+.shadow-card { box-shadow: 0 4px 20px -2px rgba(11, 36, 71, 0.08); }
+.shadow-nav { box-shadow: 0 -4px 25px rgba(0, 0, 0, 0.06); }
+
+/* Glassmorphism card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Responsive container – limits width on large screens */
+.container-responsive {
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+@media (min-width: 640px) { .container-responsive { max-width: 600px; } }
+@media (min-width: 768px) { .container-responsive { max-width: 720px; } }
+@media (min-width: 1024px) { .container-responsive { max-width: 960px; } }
+@media (min-width: 1280px) { .container-responsive { max-width: 1140px; } }
+
+/* Bottom navigation – hide on larger screens (>640px) */
+@media (min-width: 640px) { nav.fixed.bottom-0 { display: none; } }
+
+/* Ensure tappable targets – minimum 48dp */
+.tap-target { min-height: 48px; min-width: 48px; }
+
+/* Micro‑animation for hover effects */
+.hover-grow { transition: transform 0.2s ease; }
+.hover-grow:hover { transform: scale(1.04); }
+
+/* Responsive Surah cards – grid layout */
+.surah-grid { display: grid; grid-template-columns: repeat(1, 1fr); gap: 0.75rem; }
+@media (min-width: 640px) { .surah-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .surah-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* Buttons – consistent style */
+.btn-primary { background-color: var(--color-emerald); color: #fff; padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 600; text-align: center; display: inline-block; transition: background-color 0.2s; }
+.btn-primary:hover { background-color: var(--color-emerald-light); }
+
+/* Additional polish – smooth scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(11, 36, 71, 0.2); border-radius: 999px; }
+
+
+} /* akhir @layer base */

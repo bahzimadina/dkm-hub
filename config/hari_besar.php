@@ -1,0 +1,236 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Tanggal Hari Besar Islam — DATA BAWAAN (default)
+|--------------------------------------------------------------------------
+| Dihitung memakai kalender Umm al-Qura (hijridate) untuk 1448–1450 H, lalu
+| disimpan sebagai DATA supaya pemilik bisa mengeditnya sendiri lewat
+| Pengaturan Sistem > Hari Besar Islam (tanpa ubah kode).
+|
+| Catatan: penetapan pemerintah/Hisab-Rukyat bisa berbeda 1 hari dari
+| perhitungan ini — silakan sesuaikan di halaman Pengaturan Sistem.
+|
+| Revisi 2026-09-17: sebelumnya tanggalnya salah ~9–17 hari (diketik manual).
+*/
+
+return [
+    'items' => [
+        [
+            'key'        => 'tahun_baru_islam_1448',
+            'event'      => 'Tahun Baru Islam 1448 H',
+            'hijri_date' => '1 Muharram 1448 H',
+            'date'       => '2026-06-16',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Tahun Baru Islam 1448 H! Semoga tahun ini membawa keberkahan dan kebaikan bagi kita semua.',
+        ],
+        [
+            'key'        => 'maulid_nabi_muhammad_saw_1448',
+            'event'      => 'Maulid Nabi Muhammad SAW 1448 H',
+            'hijri_date' => '12 Rabiul Awal 1448 H',
+            'date'       => '2026-08-25',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Maulid Nabi Muhammad SAW 1448 H! Semoga kita dapat meneladani akhlak mulia Rasulullah. ﷺ',
+        ],
+        [
+            'key'        => 'isra_miraj_nabi_muhammad_saw_1448',
+            'event'      => 'Isra Mi\'raj Nabi Muhammad SAW 1448 H',
+            'hijri_date' => '27 Rajab 1448 H',
+            'date'       => '2027-01-05',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Isra Mi\'raj Nabi Muhammad SAW 1448 H! Semoga kita senantiasa menjaga shalat sebagai buah peristiwa agung ini.',
+        ],
+        [
+            'key'        => 'nisfu_syaban_1448',
+            'event'      => 'Nisfu Sya\'ban 1448 H',
+            'hijri_date' => '15 Sya\'ban 1448 H',
+            'date'       => '2027-01-23',
+            'emoji'      => '',
+            'greeting'   => 'Selamat malam Nisfu Sya\'ban 1448 H! Perbanyak ibadah dan doa di malam penuh ampunan ini.',
+        ],
+        [
+            'key'        => 'awal_ramadhan_1448',
+            'event'      => 'Awal Ramadhan 1448 H',
+            'hijri_date' => '1 Ramadhan 1448 H',
+            'date'       => '2027-02-08',
+            'emoji'      => '',
+            'greeting'   => 'Marhaban Ya Ramadhan! Selamat menunaikan ibadah puasa Ramadhan 1448 H. Semoga ibadah kita diterima Allah SWT.',
+        ],
+        [
+            'key'        => 'nuzulul_quran_1448',
+            'event'      => 'Nuzulul Quran 1448 H',
+            'hijri_date' => '17 Ramadhan 1448 H',
+            'date'       => '2027-02-24',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Nuzulul Quran 1448 H! Semoga kita senantiasa membaca, memahami, dan mengamalkan Al-Quran.',
+        ],
+        [
+            'key'        => 'zakat_fitrah_1448',
+            'event'      => 'Zakat Fitrah 1448 H',
+            'hijri_date' => '28 Ramadhan 1448 H',
+            'date'       => '2027-03-07',
+            'emoji'      => '',
+            'greeting'   => 'Saatnya menunaikan Zakat Fitrah 1448 H! Mari sucikan diri dan berbagi kepada yang membutuhkan sebelum Shalat Idul Fitri.',
+        ],
+        [
+            'key'        => 'idul_fitri_1448',
+            'event'      => 'Idul Fitri 1448 H',
+            'hijri_date' => '1 Syawwal 1448 H',
+            'date'       => '2027-03-09',
+            'emoji'      => '',
+            'greeting'   => 'Taqabbalallahu minna wa minkum! Selamat Hari Raya Idul Fitri 1448 H. Mohon maaf lahir dan batin.',
+        ],
+        [
+            'key'        => 'idul_adha_1448',
+            'event'      => 'Idul Adha 1448 H',
+            'hijri_date' => '10 Dzulhijjah 1448 H',
+            'date'       => '2027-05-16',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Hari Raya Idul Adha 1448 H! Semoga pengorbanan kita diterima Allah SWT. Taqabbalallahu minna wa minkum.',
+        ],
+        [
+            'key'        => 'tahun_baru_islam_1449',
+            'event'      => 'Tahun Baru Islam 1449 H',
+            'hijri_date' => '1 Muharram 1449 H',
+            'date'       => '2027-06-06',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Tahun Baru Islam 1448 H! Semoga tahun ini membawa keberkahan dan kebaikan bagi kita semua.',
+        ],
+        [
+            'key'        => 'maulid_nabi_muhammad_saw_1449',
+            'event'      => 'Maulid Nabi Muhammad SAW 1449 H',
+            'hijri_date' => '12 Rabiul Awal 1449 H',
+            'date'       => '2027-08-14',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Maulid Nabi Muhammad SAW 1448 H! Semoga kita dapat meneladani akhlak mulia Rasulullah. ﷺ',
+        ],
+        [
+            'key'        => 'isra_miraj_nabi_muhammad_saw_1449',
+            'event'      => 'Isra Mi\'raj Nabi Muhammad SAW 1449 H',
+            'hijri_date' => '27 Rajab 1449 H',
+            'date'       => '2027-12-25',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Isra Mi\'raj Nabi Muhammad SAW 1448 H! Semoga kita senantiasa menjaga shalat sebagai buah peristiwa agung ini.',
+        ],
+        [
+            'key'        => 'nisfu_syaban_1449',
+            'event'      => 'Nisfu Sya\'ban 1449 H',
+            'hijri_date' => '15 Sya\'ban 1449 H',
+            'date'       => '2028-01-12',
+            'emoji'      => '',
+            'greeting'   => 'Selamat malam Nisfu Sya\'ban 1448 H! Perbanyak ibadah dan doa di malam penuh ampunan ini.',
+        ],
+        [
+            'key'        => 'awal_ramadhan_1449',
+            'event'      => 'Awal Ramadhan 1449 H',
+            'hijri_date' => '1 Ramadhan 1449 H',
+            'date'       => '2028-01-28',
+            'emoji'      => '',
+            'greeting'   => 'Marhaban Ya Ramadhan! Selamat menunaikan ibadah puasa Ramadhan 1448 H. Semoga ibadah kita diterima Allah SWT.',
+        ],
+        [
+            'key'        => 'nuzulul_quran_1449',
+            'event'      => 'Nuzulul Quran 1449 H',
+            'hijri_date' => '17 Ramadhan 1449 H',
+            'date'       => '2028-02-13',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Nuzulul Quran 1448 H! Semoga kita senantiasa membaca, memahami, dan mengamalkan Al-Quran.',
+        ],
+        [
+            'key'        => 'zakat_fitrah_1449',
+            'event'      => 'Zakat Fitrah 1449 H',
+            'hijri_date' => '28 Ramadhan 1449 H',
+            'date'       => '2028-02-24',
+            'emoji'      => '',
+            'greeting'   => 'Saatnya menunaikan Zakat Fitrah 1448 H! Mari sucikan diri dan berbagi kepada yang membutuhkan sebelum Shalat Idul Fitri.',
+        ],
+        [
+            'key'        => 'idul_fitri_1449',
+            'event'      => 'Idul Fitri 1449 H',
+            'hijri_date' => '1 Syawwal 1449 H',
+            'date'       => '2028-02-26',
+            'emoji'      => '',
+            'greeting'   => 'Taqabbalallahu minna wa minkum! Selamat Hari Raya Idul Fitri 1448 H. Mohon maaf lahir dan batin.',
+        ],
+        [
+            'key'        => 'idul_adha_1449',
+            'event'      => 'Idul Adha 1449 H',
+            'hijri_date' => '10 Dzulhijjah 1449 H',
+            'date'       => '2028-05-05',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Hari Raya Idul Adha 1448 H! Semoga pengorbanan kita diterima Allah SWT. Taqabbalallahu minna wa minkum.',
+        ],
+        [
+            'key'        => 'tahun_baru_islam_1450',
+            'event'      => 'Tahun Baru Islam 1450 H',
+            'hijri_date' => '1 Muharram 1450 H',
+            'date'       => '2028-05-25',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Tahun Baru Islam 1448 H! Semoga tahun ini membawa keberkahan dan kebaikan bagi kita semua.',
+        ],
+        [
+            'key'        => 'maulid_nabi_muhammad_saw_1450',
+            'event'      => 'Maulid Nabi Muhammad SAW 1450 H',
+            'hijri_date' => '12 Rabiul Awal 1450 H',
+            'date'       => '2028-08-03',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Maulid Nabi Muhammad SAW 1448 H! Semoga kita dapat meneladani akhlak mulia Rasulullah. ﷺ',
+        ],
+        [
+            'key'        => 'isra_miraj_nabi_muhammad_saw_1450',
+            'event'      => 'Isra Mi\'raj Nabi Muhammad SAW 1450 H',
+            'hijri_date' => '27 Rajab 1450 H',
+            'date'       => '2028-12-14',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Isra Mi\'raj Nabi Muhammad SAW 1448 H! Semoga kita senantiasa menjaga shalat sebagai buah peristiwa agung ini.',
+        ],
+        [
+            'key'        => 'nisfu_syaban_1450',
+            'event'      => 'Nisfu Sya\'ban 1450 H',
+            'hijri_date' => '15 Sya\'ban 1450 H',
+            'date'       => '2028-12-31',
+            'emoji'      => '',
+            'greeting'   => 'Selamat malam Nisfu Sya\'ban 1448 H! Perbanyak ibadah dan doa di malam penuh ampunan ini.',
+        ],
+        [
+            'key'        => 'awal_ramadhan_1450',
+            'event'      => 'Awal Ramadhan 1450 H',
+            'hijri_date' => '1 Ramadhan 1450 H',
+            'date'       => '2029-01-16',
+            'emoji'      => '',
+            'greeting'   => 'Marhaban Ya Ramadhan! Selamat menunaikan ibadah puasa Ramadhan 1448 H. Semoga ibadah kita diterima Allah SWT.',
+        ],
+        [
+            'key'        => 'nuzulul_quran_1450',
+            'event'      => 'Nuzulul Quran 1450 H',
+            'hijri_date' => '17 Ramadhan 1450 H',
+            'date'       => '2029-02-01',
+            'emoji'      => '',
+            'greeting'   => 'Selamat memperingati Nuzulul Quran 1448 H! Semoga kita senantiasa membaca, memahami, dan mengamalkan Al-Quran.',
+        ],
+        [
+            'key'        => 'zakat_fitrah_1450',
+            'event'      => 'Zakat Fitrah 1450 H',
+            'hijri_date' => '28 Ramadhan 1450 H',
+            'date'       => '2029-02-12',
+            'emoji'      => '',
+            'greeting'   => 'Saatnya menunaikan Zakat Fitrah 1448 H! Mari sucikan diri dan berbagi kepada yang membutuhkan sebelum Shalat Idul Fitri.',
+        ],
+        [
+            'key'        => 'idul_fitri_1450',
+            'event'      => 'Idul Fitri 1450 H',
+            'hijri_date' => '1 Syawwal 1450 H',
+            'date'       => '2029-02-14',
+            'emoji'      => '',
+            'greeting'   => 'Taqabbalallahu minna wa minkum! Selamat Hari Raya Idul Fitri 1448 H. Mohon maaf lahir dan batin.',
+        ],
+        [
+            'key'        => 'idul_adha_1450',
+            'event'      => 'Idul Adha 1450 H',
+            'hijri_date' => '10 Dzulhijjah 1450 H',
+            'date'       => '2029-04-24',
+            'emoji'      => '',
+            'greeting'   => 'Selamat Hari Raya Idul Adha 1448 H! Semoga pengorbanan kita diterima Allah SWT. Taqabbalallahu minna wa minkum.',
+        ],
+    ],
+];

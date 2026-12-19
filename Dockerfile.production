@@ -1,0 +1,144 @@
+# syntax=docker/dockerfile:1
+
+# ==============================================================================
+# DKM Hub — Dockerfile PRODUKSI (infra-agnostic)
+# ==============================================================================
+# Beda dari `compose.yaml`/`vendor/laravel/sail/...` yang ada di repo ini:
+# itu untuk DEV (Laravel Sail) -- isinya Xdebug, Playwright, pcov, dkk, image
+# besar & tidak dikeraskan untuk internet publik. File ini khusus PRODUKSI:
+# image kecil (Alpine), tanpa tools dev, satu proses per container (image yang
+# sama dipakai untuk app/scheduler/queue-worker lewat override CMD).
+#
+# PHP_VERSION default 8.3 (LTS, tersedia luas di registry resmi) -- project
+# dikembangkan di 8.5 (lihat composer.json `"php": "^8.2"`, jadi kompatibel).
+# Boleh dinaikkan ke 8.5 kalau image resminya sudah tersedia saat deploy.
+# ==============================================================================
+
+ARG PHP_VERSION=8.3
+ARG NODE_VERSION=22
+
+# ------------------------------------------------------------------------------
+# Stage 1: dependency PHP (composer) -- terpisah dari source biar layer cache
+# ------------------------------------------------------------------------------
+FROM composer:2 AS composer-deps
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install \
+        --no-dev \
+        --no-interaction \
+        --no-scripts \
+        --no-autoloader \
+        --prefer-dist
+
+# ------------------------------------------------------------------------------
+# Stage 2: build asset frontend (Vite) -- hasilnya cuma public/build/*, source
+# JS/CSS/node_modules TIDAK ikut ke image akhir.
+# ------------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-alpine AS asset-build
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci --no-audit --no-fund
+COPY resources ./resources
+COPY vite.config.* ./
+COPY public ./public
+RUN npm run build
+
+# ------------------------------------------------------------------------------
+# Stage 2b: dependency Node RUNTIME khusus fitur Dynamic Color (FR-TEMA-01)
+# -- app/Services/DynamicThemeService.php shell-exec `node
+# scripts/dynamic-color/generate-theme.mjs`, butuh `sharp` +
+# `@material/material-color-utilities` di PATH node_modules saat runtime,
+# BUKAN cuma saat build asset. `--omit=dev` supaya vite/tailwind/dkk (devDeps,
+# cuma dipakai stage asset-build) tidak ikut terbawa ke image akhir.
+# Dibangun di base image musl (alpine) yang SAMA dengan stage app supaya
+# binding native `sharp` kompatibel (native binding berbeda antara musl/glibc).
+# ------------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-alpine AS theme-deps
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# ------------------------------------------------------------------------------
+# Stage 3: image akhir -- php-fpm + seluruh source + vendor + asset ter-build.
+# ------------------------------------------------------------------------------
+FROM php:${PHP_VERSION}-fpm-alpine AS app
+
+# Ekstensi PHP yang DIPAKAI project ini (lihat composer.json + fitur:
+# endroid/qr-code butuh gd, barryvdh/laravel-dompdf butuh mbstring/gd,
+# spatie/laravel-permission tidak butuh ekstensi tambahan).
+#
+# Pola Alpine standar: runtime .so libs DIPERTAHANKAN permanen (gd/intl/zip
+# butuh mereka setiap kali PHP start, bukan cuma saat compile) -- HANYA
+# paket *-dev (header kompilasi) yang masuk grup virtual & dibuang setelah
+# ekstensi selesai di-compile. Build pertama sempat SALAH membuang runtime
+# libpng16/libicuio/libzip juga (apk otomatis ikut hapus dependency yang
+# "tidak terpakai lagi" kalau yang dihapus bukan virtual group yang jelas),
+# terbukti dari `composer dump-autoload` yang jalan diiringi warning
+# "Unable to load dynamic library 'gd'/'intl'/'zip'" -- diperbaiki dgn
+# pola --virtual di bawah, diverifikasi ulang build selanjutnya bersih
+# tanpa warning tersebut.
+RUN apk add --no-cache \
+        bash \
+        curl \
+        git \
+        nodejs \
+        libpng \
+        libzip \
+        libwebp \
+        freetype \
+        libjpeg-turbo \
+        icu-libs \
+        oniguruma \
+        supervisor \
+        # Opsional (aktifkan kalau fitur OCR bukti transfer dipakai nyata --
+        # belum terpasang bahkan di dev per audit 2026-10-18, jadi default
+        # DIKOMENTARI supaya image tidak membengkak tanpa guna):
+        # tesseract-ocr \
+    && apk add --no-cache --virtual .build-deps \
+        icu-dev \
+        libpng-dev \
+        libzip-dev \
+        libwebp-dev \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        oniguruma-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" \
+        pdo_mysql \
+        mbstring \
+        bcmath \
+        intl \
+        zip \
+        gd \
+        opcache \
+        pcntl \
+    && apk del --no-cache .build-deps
+
+# OPcache produksi (percepatan signifikan, aman untuk deploy yang rebuild
+# image tiap rilis -- JANGAN aktifkan validate_timestamps=0 kalau masih
+# deploy dengan cara overwrite file di tempat tanpa rebuild image).
+RUN { \
+        echo 'opcache.enable=1'; \
+        echo 'opcache.memory_consumption=128'; \
+        echo 'opcache.max_accelerated_files=10000'; \
+        echo 'opcache.validate_timestamps=0'; \
+        echo 'opcache.jit=tracing'; \
+        echo 'opcache.jit_buffer_size=64M'; \
+    } > /usr/local/etc/php/conf.d/opcache-prod.ini
+
+WORKDIR /var/www/html
+
+COPY . .
+COPY --from=composer-deps /app/vendor ./vendor
+COPY --from=composer-deps /usr/bin/composer /usr/bin/composer
+COPY --from=asset-build /app/public/build ./public/build
+COPY --from=theme-deps /app/node_modules ./node_modules
+
+RUN composer dump-autoload --optimize --no-dev --classmap-authoritative \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public/css
+
+COPY docker/production/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]

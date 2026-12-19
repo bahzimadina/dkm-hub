@@ -1,0 +1,80 @@
+name: dkm-hub-production
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    image: dkm-hub:production
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CONTAINER_ROLE: app
+    volumes:
+      - storage-data:/var/www/html/storage/app
+      - theme-css-data:/var/www/html/public/css
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    # HANYA bind ke localhost -- reverse proxy TLS (nginx host di :443)
+    # yang meneruskan ke sini. Kalau di-bind ke 0.0.0.0, app bisa diakses
+    # langsung lewat http://host:APP_PORT tanpa TLS, bypass reverse proxy
+    # (temuan pentest 22-23 Okt 2026, Temuan #1).
+    ports:
+      - '127.0.0.1:${APP_PORT:-8080}:80'
+    volumes:
+      - ./docker/production/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/var/www/html/public:ro
+      - storage-data:/var/www/html/storage/app:ro
+      - theme-css-data:/var/www/html/public/css:ro
+    depends_on:
+      - app
+
+  scheduler:
+    image: dkm-hub:production
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CONTAINER_ROLE: scheduler
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      - app
+
+  queue-worker:
+    image: dkm-hub:production
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CONTAINER_ROLE: queue-worker
+    command: ["php", "artisan", "queue:work", "--queue=whatsapp,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+    depends_on:
+      - app
+
+  mysql:
+    image: mariadb:11.4
+    restart: unless-stopped
+    command: --innodb-buffer-pool-size=128M --performance-schema=0 --max-connections=50
+    environment:
+      MYSQL_ROOT_PASSWORD: '${DB_PASSWORD}'
+      MYSQL_DATABASE: '${DB_DATABASE}'
+      MYSQL_USER: '${DB_USERNAME}'
+      MYSQL_PASSWORD: '${DB_PASSWORD}'
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 10
+      timeout: 5s
+
+volumes:
+  storage-data:
+    driver: local
+  theme-css-data:
+    driver: local
+  mysql-data:
+    driver: local

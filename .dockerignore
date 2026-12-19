@@ -1,0 +1,34 @@
+# .dockerignore -- WAJIB ada sebelum `COPY . .` dipakai di Dockerfile mana pun
+# di repo ini. Tanpa ini, `.env` (password DB, semua kunci rahasia) ikut
+# ter-bake PERMANEN ke dalam layer image produksi -- bukan cuma risiko di
+# container yang jalan, tapi ke registry/tempat image itu disimpan juga,
+# dan tetap ada di layer lama walau .env dihapus di commit berikutnya.
+# Ditemukan 2026-10-18 saat uji build Dockerfile.production pertama kali.
+
+.env
+.env.*
+!.env.example
+
+.git
+.gitignore
+
+node_modules
+/vendor
+
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+!storage/framework/cache/.gitignore
+!storage/framework/sessions/.gitignore
+!storage/framework/views/.gitignore
+!storage/logs/.gitignore
+
+tests
+.phpunit.cache
+.phpunit.result.cache
+phpunit.xml
+
+.idea
+.vscode
+*.log

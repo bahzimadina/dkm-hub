@@ -1,0 +1,100 @@
+{
+    "id": "/",
+    "name": "DKM Hub: Portal & Layanan Masjid Al-Hikmah PCV",
+    "short_name": "DKM Hub",
+    "description": "Portal resmi & layanan jemaah Masjid Al-Hikmah PCV: jadwal shalat, agenda kajian, zakat, infak, kurban, dan transparansi kas masjid.",
+    "lang": "id",
+    "dir": "ltr",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "display_override": [
+        "standalone",
+        "minimal-ui",
+        "browser"
+    ],
+    "orientation": "any",
+    "background_color": "#FCF9F2",
+    "theme_color": "#003626",
+    "categories": [
+        "lifestyle",
+        "productivity",
+        "utilities"
+    ],
+    "icons": [
+        {
+            "src": "/icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/icons/maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Jadwal Shalat",
+            "short_name": "Shalat",
+            "description": "Lihat waktu shalat fardhu berjamaah",
+            "url": "/#jadwal-shalat",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Jadwal Petugas Jumat",
+            "short_name": "Jumatan",
+            "description": "Khatib, imam, dan muadzin shalat Jumat",
+            "url": "/jadwal-jumatan",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Transparansi Kas",
+            "short_name": "Kas",
+            "description": "Laporan penerimaan dan pengeluaran kas masjid",
+            "url": "/kas",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Layanan Zakat",
+            "short_name": "Zakat",
+            "description": "Kalkulator dan penyaluran zakat fitrah & maal",
+            "url": "/ui/zakat",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,507 @@
+/* ==========================================================================
+   DKM-HUB — SATU BERKAS GAYA KANONIK (Tailwind v4, build lokal / Vite)
+   Sumber kebenaran: "Design System DKM-HUB" (ditetapkan owner 2026-09-29).
+   Menggantikan 6 blok `tailwind.config` inline + Tailwind CDN.
+
+   ATURAN:
+   1) TAMBAH token baru di blok @theme, JANGAN buat tailwind.config lagi.
+   2) Kelas yang dirakit dinamis dari Blade/PHP TIDAK terdeteksi pemindai →
+      daftarkan di blok @source inline(...) paling bawah.
+   3) Halaman galat (errors/_halaman.blade.php) sengaja TIDAK memakai berkas ini
+      (CSS inline) supaya tetap rapi walau build/DB bermasalah.
+   ========================================================================== */
+
+@import 'tailwindcss';
+
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+
+/* --- Berkas yang dipindai untuk kelas ------------------------------------- */
+@source '../../app/**/*.php';
+@source '../../resources/views/**/*.blade.php';
+@source '../../resources/js/**/*.js';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* ==========================================================================
+   1. TOKEN SISTEM DESAIN RESMI
+   ========================================================================== */
+@theme {
+    /* -- Warna inti (Design System) -------------------------------------- */
+    --color-brand: #003626; /* Primary Hijau  — navbar, judul, tombol utama */
+    --color-brand-deep: #002116; /* Hijau Tua     — latar/gradasi gelap       */
+    --color-brand-mid: #164E3B; /* Hijau Container      — hover & variasi brand     */
+    --color-cobalt: #775A19; /* Emas Tua   — ikon, tautan, sorotan     */
+    --color-gold: #775A19; /* Emas          — aksen & label             */
+    --color-gold-container: #FED488; /* Emas Muda— lencana & sorotan         */
+    --color-surface: #FCF9F2; /* Latar halaman                            */
+    --color-surface-lowest: #FFFFFF; /* Kartu & permukaan                        */
+    --color-ink: #1C1C18; /* Teks utama                               */
+    --color-ink-soft: #404944; /* Teks kedua                               */
+    --color-line-soft: #E5E2DB; /* Garis/batas                              */
+
+    /* -- Warna pendukung (tetap ada agar halaman lama tidak rusak) ------- */
+    --color-surface-low: #F6F3EC;
+    --color-surface-mid: #F1EEE7;
+    --color-surface-high: #E5E2DB;
+    --color-surface-higher: #DCDAD3;
+    --color-brand-soft: #B6EFD4;
+    --color-brand-softer: #87BEA6;
+    --color-cobalt-mid: #1B6D4F;
+    --color-cobalt-soft: #87BEA6;
+    --color-gold-soft: #FFDEA5;
+    --color-gold-softdim: #E9C176;
+    --color-line: #707974;
+    --color-accent-amber: #E9C176;
+    --color-accent-gold: #775A19;
+    --color-accent-teal: #1B6D4F;
+    --color-accent-earth: #775A19;
+    --color-accent-peach: #E9C176;
+    --color-gold-300: #FFE8BC;
+    --color-gold-400: #FFDEA5;
+    --color-gold-500: #E9C176;
+    --color-gold-600: #775A19;
+    --color-cream-50: #FCF9F2;
+    --color-cream-100: #F6F3EC;
+    --color-cream-200: #F1EEE7;
+    --color-cream-300: #E5E2DB;
+    --color-teal-500: #324A3E;
+    --color-teal-600: #1C3328;
+    --color-teal-700: #0B452F;
+    --color-teal-800: #003626;
+    --color-teal-900: #002116;
+    --color-teal-950: #00160D;
+    --color-navy: #003626;
+    --color-navy-light: #164E3B;
+    --color-navy-dark: #002116;
+    --color-navy-deep: #00160D;
+    --color-emerald: #003626;
+    --color-emerald-light: #164E3B;
+    --color-emerald-dark: #002116;
+    --color-emerald-bright: #1B6D4F;
+
+    /* -- Token yang DIPAKAI di view tapi belum pernah didefinisikan ---------
+       Bug 2026-09-29: `bg-background`, `border-border`, `divide-border`,
+       `bg-border`, `from-background`, `text-primary-100` dipakai ±110 kali di
+       halaman admin & publik, tapi tak ada satu pun blok tailwind.config yang
+       mendefinisikannya → kelas itu TIDAK PERNAH menghasilkan CSS (sejak era
+       CDN). Akibatnya latar transparan & warna border ikut warna teks.
+       Nilai di bawah mengikuti Design System. --------------------------- */
+    --color-background: #FCF9F2;
+    --color-border: #E5E2DB;
+    --color-primary-100: #F1EEE7;
+    --color-accent: #775A19;
+
+    /* -- Alias nama token Material 3 (dipakai komponen m3 & seluruh view) --
+       Ditambahkan 2026-09-30: pekerja/komponen menulis kelas dengan nama M3
+       (`text-on-surface`, `bg-surface-container`, `border-outline-variant`).
+       Tanpa alias ini kelas tersebut tidak menghasilkan CSS apa pun.
+       Nilai mengikuti DESIGN.md — jangan ditulis ulang di halaman. --------- */
+    --color-on-primary: #FFFFFF;
+    --color-primary-container: #164E3B;
+    --color-on-primary-container: #87BEA6;
+    --color-primary-fixed: #B6EFD4;
+    --color-on-secondary: #FFFFFF;
+    --color-secondary-container: #FED488;
+    --color-on-secondary-container: #785A1A;
+    --color-secondary-fixed: #FFDEA5;
+    --color-tertiary: #1C3328;
+    --color-tertiary-container: #324A3E;
+    --color-on-tertiary: #FFFFFF;
+    --color-on-tertiary-container: #A7F3D0;
+    --color-surface-container-lowest: #FFFFFF;
+    --color-surface-container-low: #F6F3EC;
+    --color-surface-container: #F1EEE7;
+    --color-surface-container-high: #E5E2DB;
+    --color-surface-container-highest: #E5E2DB;
+    --color-on-surface: #1C1C18;
+    --color-on-surface-variant: #404944;
+    --color-outline: #707974;
+    --color-outline-variant: #C0C9C2;
+    --color-on-error: #FFFFFF;
+    --color-error: #BA1A1A;
+    --color-error-container: #FFDAD6;
+    --color-on-error-container: #93000A;
+    --color-success: #1B6D4F;
+    --color-on-success: #FFFFFF;
+    --color-success-container: #D2F4E3;
+    --color-on-success-container: #0B3D2A;
+    --color-warning: #775A19;
+    --color-on-warning: #FFFFFF;
+    --color-warning-container: #FFDEA5;
+    --color-on-warning-container: #5D4201;
+
+    /* -- Warna token lama (dipetakan ke palet resmi) --------------------- */
+    --color-primary: #003626;
+    --color-primary-light: #164E3B;
+    --color-primary-lighter: #775A19;
+    --color-primary-dark: #002116;
+    --color-primary-50: #F1EEE7;
+    --color-secondary: #775A19;
+    --color-text-main: #1C1C18;
+    --color-text-muted: #404944;
+    --color-text-light: #87BEA6;
+
+    /* -- Sidebar (panel pengurus — disusun ulang di F2 tahap 2) ---------- */
+    --color-sidebar-bg: #002116;
+    --color-sidebar-border: #164E3B;
+    --color-sidebar-hover: #164E3B;
+    --color-sidebar-active: #775A19;
+    --color-sidebar-group: #87BEA6;
+    --color-sidebar-text: #B6EFD4;
+    --color-sidebar-textActive: #FFFFFF;
+
+    /* -- Tipografi (Design System) -------------------------------------- */
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
+    --font-arabic: 'Amiri', serif;
+
+    /* -- Gerak (Material 3 Motion) -------------------------------------- */
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --dur-short: 150ms;
+    --dur-medium: 300ms;
+    --dur-long: 450ms;
+
+    /* -- Ukuran layar --------------------------------------------------- */
+    --breakpoint-xs: 380px;
+
+    /* -- Bayangan ------------------------------------------------------- */
+    --shadow-card: 0 4px 20px -2px rgba(0, 54, 38, 0.08);
+    --shadow-card-hover: 0 12px 28px -6px rgba(0, 54, 38, 0.18);
+    --shadow-glow: none;
+    --shadow-nav: 0 -4px 25px rgba(0, 0, 0, 0.06);
+
+    /* -- Radius utama (kartu 16px) -------------------------------------- */
+    --radius-card: 16px;
+}
+
+/* ==========================================================================
+   2. DASAR — ramah gaptek: teks tidak kekecilan, sasaran sentuh lega
+   ========================================================================== */
+@layer base {
+    /* WARNA BORDER BAWAAN (Tailwind v4 mengubahnya jadi `inherit`/currentColor,
+       sehingga `border` tanpa kelas warna ikut warna teks → garis jadi gelap &
+       keras). Kita kembalikan ke warna batas Design System. */
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+        border-color: var(--color-line-soft);
+    }
+
+    /* Teks petunjuk di dalam isian: v4 memakai currentColor 50% → terlalu tua. */
+    ::placeholder {
+        color: var(--color-ink-soft);
+        opacity: 0.7;
+    }
+
+    html {
+        color-scheme: light;
+        /* 16px = ukuran minimum nyaman; jangan dikecilkan. */
+        font-size: 16px;
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+    }
+
+    /* Ikon pemilih tanggal/waktu browser selalu kontras dan jelas terlihat */
+    input[type="date"],
+    input[type="datetime-local"],
+    input[type="time"] {
+        color-scheme: light;
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.9;
+        filter: brightness(0);
+        transition: opacity 0.15s ease;
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator:hover,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+    input[type="time"]::-webkit-calendar-picker-indicator:hover {
+        opacity: 1;
+    }
+
+    /* Cegah panah ganda (double dropdown arrow) pada elemen select:
+       Hilangkan background chevron bawaan @tailwindcss/forms jika select memiliki
+       class appearance-none atau berada di dalam pembungkus berikon kustom. */
+    select.appearance-none,
+    select[class*="appearance-none"],
+    .relative:has(> .material-symbols-outlined) > select,
+    .relative:has(> [class*="material-symbols"]) > select {
+        background-image: none !important;
+    }
+
+
+    body {
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        line-height: 1.6;
+        -webkit-tap-highlight-color: rgba(0, 54, 38, 0.12);
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    .judul {
+        font-family: var(--font-serif);
+        font-weight: 700;
+        line-height: 1.25;
+        /* TIDAK mengunci warna di sini. Aturan warna langsung pada elemen akan
+           MENGALAHKAN warisan dari induk, sehingga judul di dalam panel gelap
+           (mis. <div class="bg-primary">…<h3>) jadi navy-diatas-navy alias
+           tak terbaca (temuan uji kontras 2026-09-29). Biarkan judul mewarisi
+           warna sekitarnya; warna navy/brand diatur lewat kelas di masing-masing
+           halaman (text-brand / text-primary). */
+    }
+
+    /* Tautan dalam teks selalu jelas terlihat */
+    a:not([class]) {
+        color: var(--color-cobalt);
+        text-decoration: underline;
+    }
+
+    /* Fokus keyboard terlihat (aksesibilitas) */
+    :focus-visible {
+        outline: 3px solid var(--color-cobalt);
+        outline-offset: 2px;
+    }
+
+    /* Angka uang & tabel rata rapi */
+    table {
+        border-collapse: collapse;
+    }
+}
+
+/* ==========================================================================
+   3. KOMPONEN BERSAMA (dipakai seluruh halaman lewat classes; hindari JS)
+   ========================================================================== */
+@layer components {
+    /* Wadah: max 1280px, tepi aman di HP */
+    .wadah {
+        width: 100%;
+        max-width: 80rem; /* 1280px */
+        margin-inline: auto;
+        padding-inline: 1rem;
+    }
+    @media (min-width: 640px) {
+        .wadah {
+            padding-inline: 1.5rem;
+        }
+    }
+
+    /* Bagian halaman: jeda vertikal ±80px */
+    .bagian {
+        padding-block: 3rem;
+    }
+    @media (min-width: 1024px) {
+        .bagian {
+            padding-block: 5rem; /* 80px */
+        }
+    }
+
+    /* --- Tombol: SELALU tinggi ≥ 56px (jempol gaptek) ------------------- */
+    .tombol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 3.5rem; /* 56px */
+        padding: 0.875rem 1.5rem;
+        border-radius: 9999px; /* pill */
+        font-weight: 700;
+        font-size: 1rem;
+        line-height: 1.25;
+        text-align: center;
+        cursor: pointer;
+        transition: transform var(--dur-short) var(--ease-standard),
+            box-shadow var(--dur-short) var(--ease-standard),
+            background-color var(--dur-short) var(--ease-standard);
+    }
+    .tombol:disabled,
+    .tombol[disabled] {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .tombol-utama {
+        background-color: var(--color-brand);
+        color: #fff;
+        box-shadow: var(--shadow-card);
+    }
+    .tombol-utama:hover {
+        background-color: var(--color-brand-mid);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-card-hover);
+    }
+
+    /* CTA emas: latar Emas Muda, teks Emas */
+    .tombol-emas {
+        background-color: var(--color-gold-container);
+        color: var(--color-gold);
+        box-shadow: var(--shadow-card);
+    }
+    .tombol-emas:hover {
+        background-color: var(--color-gold-softdim);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-card-hover);
+    }
+
+    .tombol-kedua {
+        background-color: #fff;
+        color: var(--color-brand);
+        border: 1.5px solid var(--color-line-soft);
+    }
+    .tombol-kedua:hover {
+        border-color: var(--color-cobalt);
+        color: var(--color-cobalt);
+        transform: translateY(-2px);
+    }
+
+    /* Tombol besar untuk satu pekerjaan utama (posko/panel) */
+    .tombol-besar {
+        min-height: 4.5rem; /* 72px */
+        width: 100%;
+        flex-direction: column;
+        gap: 0.25rem;
+        border-radius: var(--radius-card);
+    }
+
+    /* --- Kartu --------------------------------------------------------- */
+    .kartu {
+        background-color: #fff;
+        border: 1px solid var(--color-line-soft);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        padding: 1.25rem;
+    }
+    @media (min-width: 640px) {
+        .kartu {
+            padding: 1.5rem;
+        }
+    }
+    .kartu-hover {
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kartu-hover:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-card-hover);
+    }
+
+    /* Lencana/badge */
+    .lencana {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: 9999px;
+        background-color: var(--color-gold-container);
+        color: var(--color-gold);
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+
+    /* Label kecil di atas judul */
+    .label-bagian {
+        display: inline-block;
+        color: var(--color-gold);
+        font-size: 0.875rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    /* Angka besar (kartu angka) */
+    .angka-besar {
+        font-family: var(--font-serif);
+        font-weight: 700;
+        color: var(--color-brand);
+        font-size: clamp(1.75rem, 6vw, 2.75rem);
+        line-height: 1.1;
+    }
+
+    /* Tombol WhatsApp melayang */
+    .wa-melayang {
+        position: fixed;
+        right: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+        z-index: 40;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 3.25rem;
+        padding: 0.75rem 1.25rem;
+        border-radius: 9999px;
+        background-color: var(--color-brand);
+        color: #fff;
+        font-weight: 700;
+        box-shadow: var(--shadow-card-hover);
+    }
+
+    /* Tabel data: bisa digeser mendatar di HP, tanpa memecah tata letak */
+    .tabel-geser {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tabel-geser table {
+        width: 100%;
+        min-width: 32rem;
+        font-size: 0.9375rem;
+    }
+    .tabel-geser th {
+        text-align: left;
+        font-weight: 700;
+        color: var(--color-brand);
+        background-color: var(--color-surface-low);
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--color-line-soft);
+    }
+    .tabel-geser td {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--color-surface-mid);
+    }
+
+    /* Sembunyikan bilah scroll di semua peramban (tetap bisa digeser) */
+    .no-scrollbar,
+    .scrollbar-none {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar,
+    .scrollbar-none::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* ==========================================================================
+   4. PREFERENSI PENGGUNA
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ==========================================================================
+   5. KELAS YANG DIRAKIT DINAMIS
+   Pemindai Tailwind hanya melihat teks berkas. Kelas di bawah dipakai lewat
+   rangkaian string (`{{ ... }}`) sehingga harus didaftarkan manual.
+   Tambahkan ke daftar ini SETIAP kali membuat kelas dinamis baru.
+   ========================================================================== */
+@source inline("text-{red,green,amber,blue,slate}-{500,600,700}");
+@source inline("bg-{red,green,amber,blue,slate}-{50,100,500,600,700}");
+@source inline("border-{red,green,amber,blue,slate}-{200,300,500,600}");
+@source inline("grid-cols-{1,2,3,4,6,12}");
+@source inline("col-span-{1,2,3,4,6,12}");
+@source inline("min-h-{[56px],[64px],[72px]}");

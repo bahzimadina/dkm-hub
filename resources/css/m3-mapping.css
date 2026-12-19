@@ -1,0 +1,195 @@
+/*
+ * Pemetaan token Material Web (@material/web) ke palet DESIGN.md.
+ * Nilai tidak boleh dikarang: salinan dari DESIGN.md (palet Al-Hikmah).
+ * Diimpor oleh resources/js/m3.js.
+ */
+
+/* F-BUG (crosscheck owner 2026-10-16): <md-icon> (dipakai di semua
+ * <x-m3.tombol ikon="...">) TIDAK mengaktifkan font-feature 'liga' secara
+ * internal -- beda dengan <span class="material-symbols-outlined"> manual
+ * yang sudah punya -webkit-font-feature-settings:'liga' eksplisit. Tanpa
+ * ini, sebagian browser/device gagal mengganti teks ligature ("query_stats"
+ * dkk) jadi glyph ikon & malah merender teks mentah dalam font ikon --
+ * hasilnya kotak/bentuk acak yang terlihat "dempet"/rusak. Fix: paksa
+ * ligature aktif global utk SEMUA <md-icon>, bukan cuma span manual.
+ */
+md-icon {
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  font-variant-ligatures: common-ligatures;
+}
+:root {
+  /* Warna peran */
+  --md-sys-color-primary: #003626;
+  --md-sys-color-on-primary: #FFFFFF;
+  --md-sys-color-primary-container: #164E3B;
+  --md-sys-color-on-primary-container: #87BEA6;
+  --md-sys-color-primary-fixed: #B6EFD4;
+  --md-sys-color-on-primary-fixed: #002116;
+  --md-sys-color-secondary: #775A19;
+  --md-sys-color-on-secondary: #FFFFFF;
+  --md-sys-color-secondary-container: #FED488;
+  --md-sys-color-on-secondary-container: #785A1A;
+  --md-sys-color-secondary-fixed: #FFDEA5;
+  --md-sys-color-tertiary: #1C3328;
+  --md-sys-color-on-tertiary: #FFFFFF;
+  --md-sys-color-tertiary-container: #324A3E;
+  --md-sys-color-on-tertiary-container: #9EB9A9;
+  --md-sys-color-surface: #FCF9F2;
+  --md-sys-color-on-surface: #1C1C18;
+  --md-sys-color-surface-container-lowest: #FFFFFF;
+  --md-sys-color-surface-container-low: #F6F3EC;
+  --md-sys-color-surface-container: #F1EEE7;
+  --md-sys-color-surface-container-high: #E5E2DB;
+  --md-sys-color-surface-container-highest: #E5E2DB;
+  --md-sys-color-on-surface-variant: #404944;
+  --md-sys-color-outline: #707974;
+  --md-sys-color-outline-variant: #C0C9C2;
+  --md-sys-color-error: #BA1A1A;
+  --md-sys-color-on-error: #FFFFFF;
+  --md-sys-color-error-container: #FFDAD6;
+  --md-sys-color-on-error-container: #93000A;
+  --md-sys-color-success: #1B6D4F;
+  --md-sys-color-on-success: #FFFFFF;
+  --md-sys-color-success-container: #D2F4E3;
+
+  /* Tipografi */
+  --md-ref-typeface-brand: 'Noto Serif', serif;
+  --md-ref-typeface-plain: 'Plus Jakarta Sans', sans-serif;
+
+  /* Bentuk */
+  --md-sys-shape-corner-extra-small: 6px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 24px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Gerak (Material 3 Motion) */
+  --md-sys-motion-duration-short1: 50ms;
+  --md-sys-motion-duration-short2: 100ms;
+  --md-sys-motion-duration-short3: 150ms;
+  --md-sys-motion-duration-short4: 200ms;
+  --md-sys-motion-duration-medium1: 250ms;
+  --md-sys-motion-duration-medium2: 300ms;
+  --md-sys-motion-duration-medium3: 350ms;
+  --md-sys-motion-duration-medium4: 400ms;
+  --md-sys-motion-duration-long1: 450ms;
+  --md-sys-motion-duration-long2: 500ms;
+  --md-sys-motion-easing-linear: linear;
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* Elevasi (permukaan + bayangan lembut) */
+  --md-sys-elevation-level0: none;
+  --md-sys-elevation-level1: 0 1px 2px rgba(0, 54, 38, 0.10);
+  --md-sys-elevation-level2: 0 4px 20px -2px rgba(0, 54, 38, 0.10);
+  --md-sys-elevation-level3: 0 12px 28px -6px rgba(0, 54, 38, 0.16);
+}
+
+/* Komponen tidak boleh melampaui lebar ruangnya.
+   DIALOG dikecualikan dengan sengaja: batas bawaan Material Web sudah
+   `max-width: min(560px, 100% - 48px)` yang menyisakan 24px di tiap sisi.
+   Menimpanya dengan `max-width: 100%` membuat dialog menempel tepi layar
+   ponsel (judul & isian tampak terpotong). */
+md-outlined-text-field,
+md-list {
+  max-width: 100%;
+}
+
+/* Pusatkan dialog.
+   Sebab masalah: pemulihan gaya Tailwind menyetel `margin: 0` pada SEMUA
+   elemen, sehingga menimpa `:host { margin: auto }` milik Material Web.
+   Elemen `<dialog>` di dalam bayangan mewarisi nilai itu (`margin: inherit`),
+   jadi dialog menempel kiri-atas, bukan di tengah layar. */
+md-dialog {
+  margin: auto;
+}
+
+/* Ruang sisi tombol Material 3.
+
+   Sebab masalah: pemulihan gaya Tailwind menyetel `padding: 0` pada SEMUA
+   elemen (`*`). Aturan itu ikut mengenai ELEMEN INDUK komponen (md-*-button),
+   sedangkan ruang sisi bawaan Material 3 diletakkan komponen di aturan `:host`
+   (di dalam bayangan), yang kalah oleh gaya halaman. Akibatnya label menempel
+   tepi: pada tombol berlabel pendek bentuk pil (sudut penuh) terlihat seperti
+   bulatan dan teksnya melampaui lengkungan.
+
+   Perbaikan: kembalikan ruang sisi di elemen induk memakai token komponen itu
+   sendiri (nilai bawaan Material 3: tombol isi/garis 24px, tombol teks 12px,
+   dan 16px lebih kecil pada sisi yang bersebelahan dengan ikon). */
+md-filled-button,
+md-filled-tonal-button,
+md-elevated-button,
+md-outlined-button {
+  padding-inline-start: var(--_leading-space, 24px);
+  padding-inline-end: var(--_trailing-space, 24px);
+}
+
+md-filled-button[has-icon]:not([trailing-icon]),
+md-filled-tonal-button[has-icon]:not([trailing-icon]),
+md-elevated-button[has-icon]:not([trailing-icon]),
+md-outlined-button[has-icon]:not([trailing-icon]) {
+  padding-inline-start: var(--_with-leading-icon-leading-space, 16px);
+  padding-inline-end: var(--_with-leading-icon-trailing-space, 24px);
+}
+
+md-filled-button[has-icon][trailing-icon],
+md-filled-tonal-button[has-icon][trailing-icon],
+md-elevated-button[has-icon][trailing-icon],
+md-outlined-button[has-icon][trailing-icon] {
+  padding-inline-start: var(--_with-trailing-icon-leading-space, 24px);
+  padding-inline-end: var(--_with-trailing-icon-trailing-space, 16px);
+}
+
+md-text-button {
+  padding-inline-start: var(--_leading-space, 12px);
+  padding-inline-end: var(--_trailing-space, 12px);
+}
+
+md-text-button[has-icon]:not([trailing-icon]) {
+  padding-inline-start: var(--_with-leading-icon-leading-space, 12px);
+  padding-inline-end: var(--_with-leading-icon-trailing-space, 16px);
+}
+
+md-text-button[has-icon][trailing-icon] {
+  padding-inline-start: var(--_with-trailing-icon-leading-space, 16px);
+  padding-inline-end: var(--_with-trailing-icon-trailing-space, 12px);
+}
+
+/* Jarak yang nyaman antara ikon dan teks label */
+md-filled-button [slot="icon"],
+md-filled-tonal-button [slot="icon"],
+md-elevated-button [slot="icon"],
+md-outlined-button [slot="icon"],
+md-text-button [slot="icon"] {
+  margin-inline-end: 6px;
+}
+
+/* Hormati permintaan gerak dikurangi */
+@media (prefers-reduced-motion: reduce) {
+  md-outlined-text-field,
+  md-dialog,
+  md-list,
+  md-list-item {
+    --md-sys-motion-duration-short1: 1ms;
+    --md-sys-motion-duration-short2: 1ms;
+    --md-sys-motion-duration-short3: 1ms;
+    --md-sys-motion-duration-short4: 1ms;
+    --md-sys-motion-duration-medium1: 1ms;
+    --md-sys-motion-duration-medium2: 1ms;
+  }
+}
+
+
+/* Cegah panah ganda (double dropdown arrow) pada select */
+select.appearance-none,
+select[class*="appearance-none"],
+.relative:has(> .material-symbols-outlined) > select,
+.relative:has(> [class*="material-symbols"]) > select {
+    background-image: none !important;
+}

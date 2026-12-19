@@ -1,0 +1,33 @@
+.env
+/vendor
+/node_modules
+.env.backup
+.env.production
+.env.bak*
+/auth.json
+*.log
+/.phpunit.cache
+.phpunit.result.cache
+/public/build
+/public/hot
+/.cursor/
+/.vscode
+/.idea
+/.nova
+/.zed
+/.codex
+.phpactor.json
+.DS_Store
+/public/storage
+
+# dump DB duplikat/backup jangan di-commit
+/db-dkm*.sql
+/backups/
+
+# artefak generated runtime (kupon/QR dicetak ulang kapan saja) -- jangan di-commit
+/public/exports/kupon/
+/public/exports/qr-kupon/
+
+# scratch/output debug audit -- bukan source, jangan di-commit
+/scripts/*.txt
+compose.override.yaml

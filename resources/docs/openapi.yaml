@@ -1,0 +1,2041 @@
+openapi: 3.0.3
+info:
+  title: DKM Hub API — Sistem Manajemen Masjid
+  description: |
+    Dokumentasi API resmi DKM Hub (FR-API-01, PRD v1.1).
+    DKM Hub adalah platform manajemen digital masjid: kas keuangan, zakat/infak
+    transfer, kurban, jadwal Jumatan, event, dan integrasi WhatsApp dua arah
+    (bot Hermes Agent).
+
+    Diaudit & disinkronkan dengan `routes/api.php`, `routes/api_mcp/*.php`, dan
+    `routes/web.php` pada 2026-10-18 (lihat perubahan keamanan di bawah).
+
+    ## Autentikasi & Otorisasi
+    Sebagian besar endpoint BACA bersifat terbuka (publik). Endpoint TULIS
+    (tambah/ubah/hapus data kas, admin, kurban, dsb.) WAJIB menyertakan header:
+    - `X-Admin-Key`: kunci admin rahasia (dikonfigurasi via .env KAS_ADMIN_KEY).
+    - `X-Caller-Kontak`: nomor WhatsApp pengirim (format 62xxx) yang terdaftar
+      sebagai Super Admin (gerbang `kas.write.admin`) atau Super Admin/Marbot
+      (gerbang `kas.write.tunai` / `kas.write.marbot`). Backend menolak
+      (401/403) jika nomor tidak berhak.
+    Endpoint `verify-payment` cukup `X-Admin-Key` saja (mode `kas.write`).
+    Endpoint `request-login` butuh `X-Admin-Key` + `X-Caller-Kontak` yang HARUS
+    sama dengan `kontak` di body (gerbang `kas.key`, anti-bocor OTP lintas role).
+    Endpoint `bridge/request-login` khusus proses bridge WhatsApp Node.js,
+    dilindungi `X-Bridge-Secret` (gerbang `bridge.secret`, env `WA_BRIDGE_SECRET`).
+
+    ### PERUBAHAN KEAMANAN (2026-10-17): `GET /api/v1/masjid/user-role`
+    Endpoint ini DULU publik tanpa syarat apa pun (celah rekon — siapa pun
+    bisa mengecek status/peran nomor telepon manapun, termasuk super_admin).
+    SEKARANG wajib salah satu dari:
+    - `X-Admin-Key` (disuntik otomatis oleh jalur MCP/AI in-process), atau
+    - `X-Bridge-Secret` (dipegang proses bridge WhatsApp Node.js).
+    Tanpa salah satunya → **401 Unauthorized**. Middleware baru:
+    `App\Http\Middleware\VerifyInternalOrBridgeAccess` (gerbang `internal.or.bridge`),
+    dipasang bersama `throttle:20,1`. Parameter query `nama` (pencarian LIKE
+    parsial tanpa autentikasi) JUGA SUDAH DIHAPUS TOTAL sejak 2026-10-14 —
+    hanya parameter `kontak` yang diterima sekarang (wajib diisi, 422 jika kosong).
+
+    ### Endpoint contoh/testing DIHAPUS dari produksi (F0, 2026-09-28)
+    `/api/test-success`, `/api/test-error`, `/api/admin-only`, `/api/shared-access`,
+    `/api/v1/hermes/kas*`, dan `/api/v1/hermes/check-link-access` dipindah ke
+    `routes/testing.php` (hanya dimuat saat `APP_ENV=testing`) — TIDAK ADA lagi
+    di produksi dan dihapus dari dokumentasi ini.
+
+    ## Base URL
+    - Lokal: `http://127.0.0.1:8000` (php artisan serve / Sail)
+    - Live: tunnel ngrok (URL berubah-ubah; tanyakan pengurus DKM untuk URL aktif).
+  version: "1.2.0"
+  contact:
+    name: DKM Hub — Pengurus
+  license:
+    name: Internal DKM
+servers:
+  - url: http://127.0.0.1:8000
+    description: Server lokal (php artisan serve / Sail)
+  - url: https://triceps-footwork-ointment.ngrok-free.dev
+    description: Tunnel ngrok (contoh — dapat berubah)
+tags:
+  - name: Kas & Keuangan
+    description: Ringkasan saldo, rekap, PDF/Excel, dan CRUD transaksi kas (utama & tunai)
+  - name: Zakat & Infak
+    description: Pengajuan transfer, verifikasi pembayaran, zakat tatap muka, admin zakat
+  - name: Kurban
+    description: Rekap kurban, slot sapi, distribusi & redeem kupon QR, admin kurban
+  - name: WhatsApp & Layanan Otomatis
+    description: Endpoint yang dipakai bot WhatsApp (FAQ, webhook, login link, status)
+  - name: User & RBAC
+    description: Cek peran user, login link, pengguna sistem
+  - name: Event
+    description: CRUD event (agenda masjid, role super_admin)
+  - name: Admin — Mustahik & Petugas
+    description: CRUD mustahik, petugas Jumatan, agenda, kupon/QR (super_admin/marbot)
+  - name: Admin — Pengaturan & Sistem
+    description: Pengaturan umum, hari besar, pengguna, jemaah, integrasi WhatsApp
+  - name: Admin — Dompet & Akun
+    description: CRUD dompet kas dan akun/COA
+  - name: Reminder & Broadcast
+    description: Reminder terjadwal dan broadcast WhatsApp massal (admin)
+
+paths:
+  # ============================================================
+  # EVENT (CRUD — apiResource, role:super_admin, middleware web+role)
+  # ============================================================
+  /api/v1/events:
+    get:
+      tags: [Event]
+      summary: Daftar semua event (agenda masjid)
+      description: "Middleware: web, role:super_admin."
+      responses:
+        "200":
+          description: Daftar event terurut tanggal mulai
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Event" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Event]
+      summary: Tambah event baru
+      description: "Middleware: web, role:super_admin."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+            example:
+              nama: "Kurban 1448 H"
+              jenis: "kurban"
+              tanggal_mulai: "2026-05-10"
+              tanggal_selesai: "2026-05-30"
+              deskripsi: "Musim kurban tahun ini"
+              status: "aktif"
+      responses:
+        "201":
+          description: Event berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Event" }
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/events/{event}:
+    parameters:
+      - { name: event, in: path, required: true, schema: { type: integer }, description: ID event }
+    get:
+      tags: [Event]
+      summary: Detail satu event
+      responses:
+        "200":
+          description: Data event
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/Event" }
+    put:
+      tags: [Event]
+      summary: Ubah event (full update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Event berhasil diubah
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Event]
+      summary: Hapus event
+      responses:
+        "200":
+          description: Event berhasil dihapus
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ============================================================
+  # WHATSAPP & LAYANAN OTOMATIS (dasar)
+  # ============================================================
+  /api/v1/hermes/islamic-reminder:
+    get:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: Reminder hari besar Islam saat ini (FR-RMD-02)
+      description: "Dipanggil cron pengingat hari besar Hermes setiap 15 menit dengan `?ignore_time=1`. JANGAN dihapus."
+      parameters:
+        - { name: ignore_time, in: query, required: false, schema: { type: string, example: "1" } }
+      responses:
+        "200":
+          description: Data reminder (event, pesan, hari tersisa)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      event: { type: string, example: "Idul Adha 1448 H" }
+                      message: { type: string }
+                      days_remaining: { type: integer, example: 3 }
+  /api/v1/masjid/whatsapp-status:
+    get:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "Cek master switch layanan WhatsApp (FR-ADM-02)"
+      description: Dipakai bot untuk cek apakah layanan otomatis WhatsApp sedang aktif.
+      responses:
+        "200":
+          description: Status integrasi WhatsApp
+  /api/v1/masjid/faq:
+    post:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "Layanan tanya jawab otomatis (FR-WA-02)"
+      description: "Pertanyaan jemaah dijawab otomatis (intent: kuitansi, kurban, jadwal_jumatan, zakat_info, rekening, kas, hari_besar, greeting, thanks, fallback)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, example: "nomor rekening zakat?" }
+      responses:
+        "200":
+          description: Jawaban otomatis
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FaqResponse" }
+              example:
+                status: success
+                message: FAQ answered successfully.
+                data:
+                  intent: rekening
+                  reply_text: "Rekening resmi zakat/infak: SEABANK - 901110038690 (Margodemaz Putra Kusuma)."
+                  data: null
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /whatsapp/faq:
+    post:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "FAQ via web route (alias dari /api/v1/masjid/faq)"
+      description: "Rute 'web' (routes/web.php, CSRF-excluded) dengan nama whatsapp.faq, dipakai bot & integrasi lain."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question: { type: string, example: "jadwal jumatan?" }
+      responses:
+        "200":
+          description: Jawaban otomatis
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FaqResponse" }
+  /whatsapp/inbound:
+    post:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "Webhook pesan WhatsApp masuk (dipakai gateway Baileys)"
+      description: "Rute 'web' (routes/web.php, nama whatsapp.inbound). Menerima pesan, diproses (intent FAQ / perintah), membalas JSON konfirmasi."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message: { type: string, example: "assalamualaikum" }
+      responses:
+        "200":
+          description: Pesan diterima
+          content:
+            application/json:
+              example:
+                status: success
+                intent: greeting
+                reply_text: "Waalaikumsalam warahmatullahi wabarakatuh..."
+
+  # ============================================================
+  # USER & RBAC
+  # ============================================================
+  /api/v1/masjid/user-role:
+    get:
+      tags: [User & RBAC]
+      summary: Cek peran user berdasarkan nomor kontak (FR-WA-01)
+      description: |
+        Dipakai bot WhatsApp untuk memverifikasi identitas pengirim sebelum operasi tulis.
+
+        **KEAMANAN (sejak 2026-10-17): TIDAK LAGI PUBLIK.** Wajib menyertakan
+        salah satu header `X-Admin-Key` atau `X-Bridge-Secret`, kalau tidak
+        ada/salah → 401. Middleware: `throttle:20,1`, `internal.or.bridge`
+        (`App\Http\Middleware\VerifyInternalOrBridgeAccess`).
+
+        Parameter query `nama` SUDAH DIHAPUS TOTAL sejak 2026-10-14 (dulu bisa
+        dipakai pencarian LIKE parsial tanpa autentikasi — celah kebocoran data
+        super_admin). Hanya `kontak` yang diterima sekarang dan WAJIB diisi
+        (422 jika kosong).
+      security:
+        - AdminKey: []
+        - BridgeSecret: []
+      parameters:
+        - { name: kontak, in: query, required: true, schema: { type: string, example: "628814507348" }, description: "Nomor WA (format 62xxx atau 08xxx). WAJIB — 422 jika kosong." }
+      responses:
+        "200":
+          description: Data role user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  data: { $ref: "#/components/schemas/UserRoleData" }
+              examples:
+                terdaftar:
+                  value:
+                    status: success
+                    data:
+                      kontak: "628814507348"
+                      nama: "Margodemaz Putra Kusuma"
+                      role: "super_admin"
+                      is_super_admin: true
+                      status: "aktif"
+                      terdaftar: true
+                tidak_terdaftar:
+                  value:
+                    status: success
+                    data:
+                      kontak: "628123456789"
+                      nama: null
+                      role: null
+                      is_super_admin: false
+                      terdaftar: false
+        "401":
+          description: "X-Admin-Key dan X-Bridge-Secret tidak ada/salah keduanya."
+          content:
+            application/json:
+              example:
+                status: error
+                message: "Akses ditolak. Endpoint ini hanya untuk proses internal/bridge."
+        "422":
+          description: "Parameter kontak kosong/tidak dikirim."
+          content:
+            application/json:
+              example:
+                status: error
+                message: "Parameter kontak wajib diisi."
+  /api/v1/masjid/request-login:
+    post:
+      tags: [User & RBAC]
+      summary: "Request magic login link + OTP (HANYA untuk nomor pengirim sendiri)"
+      description: |
+        KEAMANAN: header `X-Caller-Kontak` WAJIB sama dengan `kontak` di body.
+        Hanya user terdaftar (super_admin/marbot) yang menerima link. Jamaah -> 404.
+        Link+OTP berlaku 15 menit. Middleware: `kas.key`.
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kontak]
+              properties:
+                kontak: { type: string, example: "628814507348" }
+      responses:
+        "200":
+          description: Magic link + OTP dibuat (wa_reply siap dikirim ke WA)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string, example: "Magic link dan OTP berhasil dibuat." }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      nama: { type: string }
+                      role: { type: string, example: super_admin }
+                  wa_reply:
+                    type: string
+                    description: Pesan WA berisi link + OTP (jangan diteruskan ke orang lain)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Nomor tidak terdaftar (jamaah)
+          content:
+            application/json:
+              example:
+                status: error
+                message: "Nomor kontak tidak terdaftar dalam sistem DKM Hub."
+  /api/v1/masjid/bridge/request-login:
+    post:
+      tags: [User & RBAC]
+      summary: "Request magic login link + OTP — jalur bridge WhatsApp terverifikasi"
+      description: |
+        Dipanggil LANGSUNG oleh proses WhatsApp bridge (Node.js, bukan AI/MCP)
+        dengan nomor pengirim asli dari Baileys. Middleware: `bridge.secret`
+        (`App\Http\Middleware\VerifyBridgeSecret`), header `X-Bridge-Secret` wajib.
+      security:
+        - BridgeSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kontak]
+              properties:
+                kontak: { type: string, example: "628814507348" }
+      responses:
+        "200":
+          description: Magic link + OTP dibuat
+        "401":
+          description: "X-Bridge-Secret tidak ada/salah."
+        "404":
+          description: Nomor tidak terdaftar (jamaah)
+
+  # ============================================================
+  # KAS — MASJID (summary, rekap, PDF/Excel, CRUD, verify-payment)
+  # ============================================================
+  /api/v1/masjid/summary:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Ringkasan kas hari ini + jadwal petugas Jumat
+      responses:
+        "200":
+          description: Ringkasan saldo, pemasukan/pengeluaran hari ini, dan jadwal petugas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  data: { $ref: "#/components/schemas/SummaryData" }
+  /api/v1/masjid/kas:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Rekap laporan kas (filter periode/range tanggal)
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, enum: [monthly, yearly] }, description: "Rekap bulan berjalan / tahun berjalan" }
+        - { name: start_date, in: query, required: false, schema: { type: string, format: date, example: "2026-08-01" }, description: "Awal range (wajib bersama end_date)" }
+        - { name: end_date, in: query, required: false, schema: { type: string, format: date, example: "2026-08-31" }, description: "Akhir range (wajib bersama start_date)" }
+      responses:
+        "200":
+          description: Rekap + daftar transaksi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  summary:
+                    type: object
+                    properties:
+                      total_pemasukan: { type: string, example: "Rp 1.250.000" }
+                      total_pengeluaran: { type: string, example: "Rp 300.000" }
+                      saldo_neto: { type: string, example: "Rp 950.000" }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/KasTransaksi" }
+    post:
+      tags: [Kas & Keuangan]
+      summary: "Tambah transaksi kas (HANYA Super Admin)"
+      description: "Payload wajib berisi tanggal, tipe, kategori (sama dengan tipe), nominal, keterangan. Middleware: kas.write.admin (fail-closed 403)."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KasInput" }
+      responses:
+        "200":
+          description: Data kas berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string, example: "Data kas berhasil ditambahkan" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/masjid/kas/pdf:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Generate laporan kas PDF (Dompdf)
+      description: Menghasilkan PDF ke public/exports/ dan mengembalikan URL-nya. Tanpa filter = seluruh transaksi.
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, enum: [monthly, yearly] } }
+        - { name: start_date, in: query, required: false, schema: { type: string, format: date } }
+        - { name: end_date, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: URL PDF laporan kas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  pdf_url: { type: string, example: "http://127.0.0.1:8000/exports/laporan_kas_20260901_120000.pdf" }
+                  message: { type: string, example: "Laporan PDF berhasil dibuat" }
+  /api/v1/masjid/kas/excel:
+    get:
+      tags: [Kas & Keuangan]
+      summary: "Generate laporan kas Excel (FR-KAS-03)"
+      description: Menghasilkan file Excel dan mengembalikan URL unduhannya. Filter sama seperti /kas/pdf.
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, enum: [monthly, yearly] } }
+        - { name: start_date, in: query, required: false, schema: { type: string, format: date } }
+        - { name: end_date, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: URL Excel laporan kas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  excel_url: { type: string, example: "http://127.0.0.1:8000/exports/laporan_kas_20260901_120000.xlsx" }
+  /api/v1/masjid/kas/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Kas & Keuangan]
+      summary: "Hapus data kas (HANYA Super Admin)"
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Data kas berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string, example: "Data kas berhasil dihapus" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/masjid/verify-payment:
+    post:
+      tags: [Zakat & Infak]
+      summary: "Verifikasi pembayaran transfer (FR-ZKT-04) — cukup X-Admin-Key"
+      description: |
+        Dipanggil bot WhatsApp setelah memeriksa bukti transfer jemaah.
+        Jika status = valid, transaksi otomatis tercatat ke Kas Utama (FR-KAS-02).
+        Middleware: kas.write (hanya X-Admin-Key, tanpa X-Caller-Kontak).
+      security:
+        - AdminKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerifyPaymentInput" }
+            example:
+              nominal: 100000
+              status: "valid"
+              nomor_referensi: "REF-20260901120000-123"
+              tanggal: "2026-09-01"
+      responses:
+        "200":
+          description: Pembayaran valid & tercatat otomatis
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string, example: "Data pembayaran valid dan berhasil dicatat otomatis ke database." }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/masjid/ajukan-pembayaran:
+    post:
+      tags: [Zakat & Infak]
+      summary: "Ajukan pembayaran (zakat/infak/kurban/donasi event) via chat"
+      description: "PUBLIK (jemaah manapun boleh) — bukan kas.write. Dibatasi throttle:10,1 agar pool kode_unik tidak dibanjiri."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jenis: { type: string, example: "zakat_fitrah" }
+                nominal: { type: number }
+                kontak: { type: string }
+      responses:
+        "200":
+          description: Pengajuan dibuat, kode unik + instruksi transfer dikembalikan
+        "429":
+          description: Terlalu banyak permintaan (throttle 10/menit)
+  /api/v1/masjid/ajukan-pembayaran/status:
+    get:
+      tags: [Zakat & Infak]
+      summary: Cek status pengajuan pembayaran
+      responses:
+        "200":
+          description: Status pengajuan pembayaran
+  /api/v1/masjid/kode-unik-aktif:
+    get:
+      tags: [Zakat & Infak]
+      summary: "Daftar kode unik aktif (internal bridge)"
+      description: "Dipakai HANYA oleh bridge Node.js untuk menyaring kode unik dari teks balasan AI sebelum terkirim ke jemaah. Middleware: throttle:30,1."
+      responses:
+        "200":
+          description: Daftar kode unik aktif
+        "429":
+          description: Terlalu banyak permintaan (throttle 30/menit)
+  /api/v1/masjid/jumatan/flyer:
+    get:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "Info flyer Jumat terdekat (FR-JUM-04b)"
+      description: Publik — bot mengirim tautan/berkas flyer PDF ke chat.
+      responses:
+        "200":
+          description: Info flyer + petugas Jumat terdekat
+
+  # ============================================================
+  # KAS TUNAI & ZAKAT TATAP MUKA (super_admin ATAU marbot — kas.write.tunai)
+  # ============================================================
+  /api/v1/masjid/kas/tunai:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Daftar transaksi kas tunai
+      description: "Middleware: kas.write.tunai (super_admin atau marbot terdaftar)."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar transaksi kas tunai
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Kas & Keuangan]
+      summary: Tambah transaksi kas tunai
+      description: "Dompet SELALU dipaksa ke dompet TUNAI. Middleware: kas.write.tunai."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "201":
+          description: Transaksi tunai tercatat
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kas/tunai/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Kas & Keuangan]
+      summary: Ubah transaksi kas tunai
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Transaksi tunai diubah
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags: [Kas & Keuangan]
+      summary: Hapus transaksi kas tunai
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Transaksi tunai dihapus
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/zakat/tatap-muka:
+    post:
+      tags: [Zakat & Infak]
+      summary: Catat zakat/infak tatap muka (tunai & beras)
+      description: "Mitra /ui/zakat/tatap-muka. Middleware: kas.write.tunai."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "201":
+          description: Zakat tatap muka tercatat
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/marbot/zakat-tatap-muka:
+    get:
+      tags: [Zakat & Infak]
+      summary: Daftar zakat tatap muka (baca, posko/marbot)
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar zakat tatap muka
+  /api/v1/masjid/marbot/kurban:
+    get:
+      tags: [Kurban]
+      summary: Daftar pendaftar kurban (baca, posko/marbot)
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar pendaftar kurban + permintaan khusus
+  /api/v1/masjid/marbot/mustahik:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar mustahik (baca, posko/marbot — untuk distribusi kupon)
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar mustahik
+  /api/v1/masjid/marbot/agenda:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar agenda masjid (baca, posko/marbot)
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar agenda
+
+  # ============================================================
+  # KURBAN — slot sapi (FR-KRB-12), rekap, kupon
+  # ============================================================
+  /api/v1/masjid/kurban/slot-sapi:
+    get:
+      tags: [Kurban]
+      summary: Status seluruh sapi kurban + slot
+      description: Baca-saja, publik.
+      responses:
+        "200":
+          description: Status slot sapi
+  /api/v1/masjid/kurban/slot-sapi/gantung:
+    get:
+      tags: [Kurban]
+      summary: Daftar sapi kurban yang slotnya belum penuh
+      responses:
+        "200":
+          description: Daftar sapi dengan slot gantung
+  /api/v1/masjid/kurban/slot-sapi/usulan:
+    get:
+      tags: [Kurban]
+      summary: Usulan penempatan slot sapi (best-fit)
+      responses:
+        "200":
+          description: Usulan penempatan slot
+  /api/v1/masjid/kurban/slot-sapi/alokasi:
+    post:
+      tags: [Kurban]
+      summary: Alokasi slot sapi (mutasi)
+      description: "HANYA super_admin terverifikasi. Middleware: kas.write.admin (fail-closed)."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Slot dialokasikan
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/slot-sapi/subsidi:
+    post:
+      tags: [Kurban]
+      summary: Subsidi slot sapi
+      description: "HANYA super_admin terverifikasi. Middleware: kas.write.admin."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Subsidi slot berhasil
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/slot-sapi/konversi:
+    post:
+      tags: [Kurban]
+      summary: Konversi slot sapi
+      description: "HANYA super_admin terverifikasi. Middleware: kas.write.admin."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Konversi slot berhasil
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/slot-sapi/reshuffle:
+    post:
+      tags: [Kurban]
+      summary: Reshuffle penempatan slot sapi
+      description: "HANYA super_admin terverifikasi. Middleware: kas.write.admin."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Reshuffle berhasil
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/summary:
+    get:
+      tags: [Kurban]
+      summary: Rekapitulasi program kurban (FR-KRB-04/05)
+      description: Tetap publik (info ringkas kurban untuk jemaah/bot).
+      responses:
+        "200":
+          description: Rekap kurban + wa_reply siap kirim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string, example: "Data rekapitulasi program kurban berhasil diambil." }
+                  data: { $ref: "#/components/schemas/KurbanSummary" }
+                  wa_reply: { type: string, nullable: true }
+  /api/v1/masjid/kurban/coupons:
+    get:
+      tags: [Kurban]
+      summary: Daftar kupon kurban (dengan filter opsional)
+      description: |
+        **KEAMANAN (F1, 2026-09-29):** dulu publik tanpa gerbang (membalas 31
+        kupon lengkap nama/HP/alamat mustahik ke siapa saja). SEKARANG wajib
+        `kas.write.admin` (X-Admin-Key + X-Caller-Kontak super_admin).
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string }, description: "Filter status kupon" }
+        - { name: kurban_id, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: Daftar kupon
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/KurbanCoupon" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/distribute-coupons:
+    post:
+      tags: [Kurban]
+      summary: Distribusi kupon QR ke mustahik (FR-KRB-06)
+      description: "KEAMANAN (F1, 2026-09-29): sekarang wajib kas.write.admin (dulu publik tanpa gerbang)."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kurban_id: { type: integer, nullable: true }
+                kurban_data:
+                  type: object
+                  nullable: true
+                  properties:
+                    jenis_hewan: { type: string, enum: [kambing, sapi] }
+                    tipe_paket: { type: string }
+                    nominal: { type: number }
+                    atas_nama: { type: string, maxLength: 150 }
+                    opsi_daging: { type: string }
+                masa_berlaku_hari: { type: integer, minimum: 1, example: 7 }
+                expired_at: { type: string, format: date, nullable: true }
+                mustahik_ids:
+                  type: array
+                  nullable: true
+                  items: { type: integer }
+                force_regenerate: { type: boolean, nullable: true }
+      responses:
+        "200":
+          description: Kupon terdistribusi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: success }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      kurban: { $ref: "#/components/schemas/Kurban" }
+                      total_mustahik: { type: integer }
+                      total_kupon: { type: integer }
+                      expired_at: { type: string, nullable: true }
+                      kupon_list:
+                        type: array
+                        items: { $ref: "#/components/schemas/KurbanCoupon" }
+                      whatsapp_broadcast:
+                        type: object
+                        nullable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          description: Gagal mendistribusikan kupon
+  /api/v1/masjid/kurban/validate-coupon:
+    post:
+      tags: [Kurban]
+      summary: Validasi kupon QR sebelum serah terima (FR-KRB-07)
+      description: "Publik + throttle:30,1 — dipakai halaman cek kupon /scanner. Kupon kadaluarsa otomatis dianggap hangus."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: "DKH-2026-001" }
+      responses:
+        "200":
+          description: Kupon valid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidateCouponResponse" }
+        "404":
+          description: Kupon tidak ditemukan
+        "422":
+          description: Kupon sudah dipakai / hangus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: error }
+                  valid: { type: boolean, example: false }
+                  coupon_status: { type: string }
+                  message: { type: string }
+        "429":
+          description: Terlalu banyak permintaan (throttle 30/menit)
+  /api/v1/masjid/kurban/kalkulator-publik:
+    get:
+      tags: [Kurban]
+      summary: Kalkulator kurban agregat untuk jemaah (publik)
+      description: "Publik + throttle:30,1. Sengaja TANPA param kurban_id supaya tidak bisa menebak/probe id kurban milik orang lain."
+      responses:
+        "200":
+          description: Hasil kalkulasi agregat kurban
+        "429":
+          description: Terlalu banyak permintaan (throttle 30/menit)
+  /api/v1/masjid/kurban/daftar-tunai:
+    get:
+      tags: [Kurban]
+      summary: Daftar pendaftaran kurban tunai (posko/marbot)
+      description: "Cermin /ui/kurban/manajemen. Middleware: kas.write.tunai."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      responses:
+        "200":
+          description: Daftar pendaftaran kurban tunai
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/masjid/kurban/{id}/verifikasi-tunai:
+    post:
+      tags: [Kurban]
+      summary: Verifikasi pendaftaran kurban tunai
+      description: "Middleware: kas.write.tunai."
+      security:
+        - AdminKey: []
+        - CallerKontak: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Pendaftaran kurban tunai diverifikasi
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ============================================================
+  # ADMIN — Mustahik, Petugas, Agenda (prefix v1/masjid/admin, kas.write.admin)
+  # ============================================================
+  /api/v1/masjid/admin/mustahik:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar mustahik (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar mustahik }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Tambah mustahik
+      description: "D4 (2026-10-15): middleware kas.write.marbot (super_admin ATAU marbot), konsisten dengan akses web /posko/mustahik."
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Mustahik ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/mustahik/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Ubah mustahik
+      description: "Middleware: kas.write.marbot (super_admin ATAU marbot)."
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Mustahik diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Hapus mustahik
+      description: "HANYA super_admin. Middleware: kas.write.admin."
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Mustahik dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/mustahik/{id}/kupon:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Kupon milik mustahik tertentu
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Kupon mustahik }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/mustahik/{id}/qr:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: "Cetak ulang QR kupon mustahik (FR-KRB-09)"
+      description: "Super admin/marbot bisa minta ulang QR kupon milik penerima tertentu."
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: QR kupon }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kategori-mustahik:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar kategori mustahik
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar kategori mustahik }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Tambah kategori mustahik
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Kategori ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kategori-mustahik/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Ubah kategori mustahik
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Kategori diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Hapus kategori mustahik
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Kategori dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/petugas:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar petugas Jumatan
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar petugas }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Tambah petugas Jumatan
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Petugas ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/petugas/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Ubah petugas Jumatan
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Petugas diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Hapus petugas Jumatan
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Petugas dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/petugas/{id}/foto:
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: "Unggah foto petugas (FR-WA-04b)"
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        "200": { description: Foto diunggah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/agenda:
+    get:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Daftar agenda masjid (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar agenda }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Tambah agenda masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Agenda ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/agenda/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Ubah agenda masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Agenda diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Hapus agenda masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Agenda dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/agenda/{id}/dokumentasi:
+    post:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Unggah dokumentasi foto agenda
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Dokumentasi diunggah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Mustahik & Petugas]
+      summary: Hapus dokumentasi foto agenda
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Dokumentasi dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ============================================================
+  # ADMIN — Dashboard, Pengaturan, Pengguna, Jemaah, Integrasi
+  # ============================================================
+  /api/v1/masjid/admin/dashboard:
+    get:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Ringkasan dashboard admin
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Ringkasan dashboard }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan:
+    get:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Ambil pengaturan sistem masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan sistem }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Simpan pengaturan sistem masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/hari-besar:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Simpan pengaturan hari besar Islam
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan hari besar disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/hari-besar/reset:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Reset pengaturan hari besar Islam
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan hari besar direset }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/periode-fitrah:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Simpan periode zakat fitrah
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Periode fitrah disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/zakat-maal:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Simpan pengaturan zakat maal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan zakat maal disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/cache:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Bersihkan cache aplikasi
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Cache dibersihkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengaturan/queue:
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Kelola queue worker
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Aksi queue dijalankan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengguna:
+    get:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Daftar pengguna sistem
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar pengguna }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Tambah pengguna sistem
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Pengguna ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/pengguna/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Ubah pengguna sistem
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengguna diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Hapus pengguna sistem
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengguna dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/jemaah:
+    get:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Daftar jemaah mukim / warga masjid
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar jemaah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Tambah jemaah
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Jemaah ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/jemaah/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Ubah jemaah
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Jemaah diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Hapus jemaah
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Jemaah dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/integrasi/whatsapp:
+    get:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Status integrasi WhatsApp (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Status integrasi }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Pengaturan & Sistem]
+      summary: Ubah pengaturan integrasi WhatsApp (saklar layanan)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan integrasi disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ============================================================
+  # ADMIN — Kas, Dompet, Akun, Jumatan, Rekap, Zakat, Kurban
+  # ============================================================
+  /api/v1/masjid/admin/kas:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Daftar kas dari sisi admin panel
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar kas admin }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kas/{id}:
+    put:
+      tags: [Kas & Keuangan]
+      summary: Ubah data kas (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Data kas diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/dompet:
+    get:
+      tags: [Admin — Dompet & Akun]
+      summary: Daftar dompet kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar dompet }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Dompet & Akun]
+      summary: Tambah dompet kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Dompet ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/dompet/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Dompet & Akun]
+      summary: Ubah dompet kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Dompet diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Dompet & Akun]
+      summary: Hapus dompet kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Dompet dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/akun:
+    get:
+      tags: [Admin — Dompet & Akun]
+      summary: Daftar akun / COA kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar akun }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin — Dompet & Akun]
+      summary: Tambah akun / COA kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Akun ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/akun/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Admin — Dompet & Akun]
+      summary: Ubah akun / COA kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Akun diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Admin — Dompet & Akun]
+      summary: Hapus akun / COA kas
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Akun dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/jumatan/rekap:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Rekap infak Jumat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Rekap infak Jumat }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/jumatan/infak:
+    post:
+      tags: [Kas & Keuangan]
+      summary: Catat infak Jumat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Infak Jumat tercatat }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/jumatan/hitung-ulang:
+    post:
+      tags: [Kas & Keuangan]
+      summary: Hitung ulang rekap infak Jumat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Rekap dihitung ulang }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/rekap-keuangan:
+    get:
+      tags: [Kas & Keuangan]
+      summary: Rekap keuangan per kategori/event/dompet
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Rekap keuangan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat:
+    get:
+      tags: [Zakat & Infak]
+      summary: Daftar data zakat (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar zakat }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/direct:
+    post:
+      tags: [Zakat & Infak]
+      summary: Catat zakat langsung (direct, admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Zakat direct tercatat }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/tatap-muka/{id}/verifikasi:
+    post:
+      tags: [Zakat & Infak]
+      summary: Verifikasi zakat tatap muka
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Zakat tatap muka diverifikasi }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/tatap-muka/{id}/tolak:
+    post:
+      tags: [Zakat & Infak]
+      summary: Tolak zakat tatap muka
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Zakat tatap muka ditolak }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/antrean-transfer:
+    get:
+      tags: [Zakat & Infak]
+      summary: Antrean verifikasi transfer zakat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Antrean transfer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/verifikasi/{id}:
+    post:
+      tags: [Zakat & Infak]
+      summary: Verifikasi transfer zakat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Transfer zakat diverifikasi }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/zakat/kuitansi/{id}:
+    get:
+      tags: [Zakat & Infak]
+      summary: Kuitansi zakat
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Kuitansi zakat }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban:
+    get:
+      tags: [Kurban]
+      summary: Daftar kurban (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar kurban }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/kalkulator:
+    get:
+      tags: [Kurban]
+      summary: Kalkulator kurban (admin, per kurban_id)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Hasil kalkulasi kurban }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/terbitkan-kupon:
+    post:
+      tags: [Kurban]
+      summary: Terbitkan kupon kurban (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Kupon diterbitkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/scan:
+    post:
+      tags: [Kurban]
+      summary: Scan kupon kurban (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Hasil scan kupon }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/redeem:
+    post:
+      tags: [Kurban]
+      summary: Redeem (klaim) kupon kurban dari panel admin
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Kupon berhasil diklaim }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/{id}:
+    put:
+      tags: [Kurban]
+      summary: Ubah data kurban (admin)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Kurban diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/{id}/verifikasi:
+    post:
+      tags: [Kurban]
+      summary: Verifikasi pendaftaran kurban
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Kurban diverifikasi }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/{id}/tolak:
+    post:
+      tags: [Kurban]
+      summary: Tolak pendaftaran kurban
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Kurban ditolak }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/kurban/{id}/status:
+    post:
+      tags: [Kurban]
+      summary: Ubah status kurban (tiba/penyembelihan/siap_diambil/selesai)
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Status kurban diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ============================================================
+  # REMINDER & BROADCAST (admin, kas.write.admin)
+  # ============================================================
+  /api/v1/masjid/admin/reminder:
+    get:
+      tags: [Reminder & Broadcast]
+      summary: Daftar reminder terjadwal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Daftar reminder }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Tambah reminder terjadwal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "201": { description: Reminder ditambahkan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/reminder/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Reminder & Broadcast]
+      summary: Ubah reminder terjadwal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Reminder diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Reminder & Broadcast]
+      summary: Hapus reminder terjadwal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Reminder dihapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/reminder/{id}/toggle:
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Aktif/nonaktifkan reminder
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Status reminder diubah }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/reminder/{id}/kirim-test:
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Kirim uji reminder
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: Reminder uji terkirim }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/broadcast/preview:
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Preview pesan broadcast WhatsApp
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Preview broadcast }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/broadcast/kirim:
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Kirim broadcast WhatsApp massal
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Broadcast terkirim }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/masjid/admin/broadcast/pengaturan:
+    get:
+      tags: [Reminder & Broadcast]
+      summary: Ambil pengaturan broadcast
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan broadcast }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Reminder & Broadcast]
+      summary: Simpan pengaturan broadcast
+      security: [{ AdminKey: [], CallerKontak: [] }]
+      responses:
+        "200": { description: Pengaturan broadcast disimpan }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ============================================================
+  # ALUR WEB NON-API (formulir publik, dokumentasi) — referensi
+  # ============================================================
+  /api/zakat/transfer/ajukan:
+    post:
+      tags: [Zakat & Infak]
+      summary: "Pengajuan transfer zakat dari formulir web publik"
+      description: "Rute 'web' (routes/web.php), bukan 'api' group — tanpa gerbang kas.write."
+      responses:
+        "200":
+          description: Pengajuan transfer dibuat
+  /api/kurban/pendaftaran:
+    post:
+      tags: [Kurban]
+      summary: "Pendaftaran kurban dari formulir web publik"
+      description: "Rute 'web' (routes/web.php), bukan 'api' group."
+      responses:
+        "200":
+          description: Pendaftaran kurban dibuat
+  /api/docs:
+    get:
+      tags: [WhatsApp & Layanan Otomatis]
+      summary: "Halaman dokumentasi API (Swagger UI) ini sendiri"
+      description: "Rute 'web' (routes/web.php)."
+      responses:
+        "200":
+          description: Halaman dokumentasi HTML
+
+components:
+  securitySchemes:
+    AdminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+      description: "Kunci admin (KAS_ADMIN_KEY dari .env). Wajib untuk semua operasi tulis (kas.write*, request-login) dan untuk endpoint internal/bridge (internal.or.bridge, salah satu dari AdminKey/BridgeSecret)."
+    CallerKontak:
+      type: apiKey
+      in: header
+      name: X-Caller-Kontak
+      description: "Nomor WhatsApp pengirim (62xxx) — harus terdaftar sebagai Super Admin (kas.write.admin) atau Super Admin/Marbot (kas.write.tunai, kas.write.marbot)."
+    BridgeSecret:
+      type: apiKey
+      in: header
+      name: X-Bridge-Secret
+      description: "Kunci rahasia proses bridge WhatsApp Node.js (WA_BRIDGE_SECRET dari .env). Dipakai middleware bridge.secret (bridge/request-login) dan internal.or.bridge (user-role, sebagai alternatif AdminKey)."
+
+  schemas:
+    KasTransaksi:
+      type: object
+      properties:
+        id: { type: integer, example: 12 }
+        tanggal: { type: string, format: date, example: "2026-09-01" }
+        kategori: { type: string, enum: [pemasukan, pengeluaran], example: pemasukan }
+        tipe: { type: string, enum: [pemasukan, pengeluaran], example: pemasukan }
+        nominal: { type: number, example: 150000 }
+        keterangan: { type: string, example: "Infak Jumat" }
+        lampiran_nota_url: { type: string, nullable: true, example: null }
+        sumber: { type: string, nullable: true, example: "whatsapp_ai" }
+        status_audit: { type: string, enum: [normal, anomali], example: normal }
+        created_by: { type: integer, example: 1 }
+    KasInput:
+      type: object
+      required: [tanggal, tipe, kategori, nominal, keterangan]
+      properties:
+        tanggal: { type: string, format: date, example: "2026-09-01" }
+        tipe: { type: string, enum: [pemasukan, pengeluaran] }
+        kategori: { type: string, example: "pemasukan" }
+        nominal: { type: number, minimum: 1000, example: 150000 }
+        keterangan: { type: string, maxLength: 255, example: "Infak Jumat 28 Agustus 2026" }
+        sumber: { type: string, nullable: true, example: "hermes_agent" }
+    SummaryData:
+      type: object
+      properties:
+        saldo_kas: { type: string, example: "Rp 12.500.000" }
+        pemasukan_hari_ini: { type: string, example: "Rp 500.000" }
+        pengeluaran_hari_ini: { type: string, example: "Rp 0" }
+        jadwal_petugas:
+          type: object
+          properties:
+            muazin: { type: string, example: "Ust. Ahmad" }
+            imam: { type: string, example: "Ust. Fajar" }
+            khatib: { type: string, example: "Ust. Rahmat" }
+            bilal: { type: string, example: "Bang Dedi" }
+    UserRoleData:
+      type: object
+      properties:
+        kontak: { type: string, nullable: true, example: "628814507348" }
+        nama: { type: string, nullable: true, example: "Margodemaz Putra Kusuma" }
+        role: { type: string, nullable: true, enum: [super_admin, marbot], example: super_admin }
+        is_super_admin: { type: boolean, example: true }
+        status: { type: string, nullable: true, example: "aktif" }
+        terdaftar: { type: boolean, example: true }
+    FaqResponse:
+      type: object
+      properties:
+        status: { type: string, example: success }
+        message: { type: string, example: "FAQ answered successfully." }
+        data:
+          type: object
+          properties:
+            intent: { type: string, example: rekening }
+            reply_text: { type: string, example: "Rekening resmi: SEABANK - 901110038690" }
+            data: { type: object, nullable: true }
+    VerifyPaymentInput:
+      type: object
+      required: [nominal, status]
+      properties:
+        nominal: { type: number, example: 100000 }
+        status: { type: string, enum: [valid, tidak_valid], example: valid }
+        nomor_referensi: { type: string, nullable: true, example: "REF-20260901120000-123" }
+        tanggal: { type: string, nullable: true, example: "2026-09-01" }
+    Event:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        nama: { type: string, example: "Kurban 1448 H" }
+        jenis: { type: string, example: "kurban" }
+        tanggal_mulai: { type: string, format: date-time, example: "2026-05-10 00:00:00" }
+        tanggal_selesai: { type: string, format: date-time, example: "2026-05-30 23:59:59" }
+        deskripsi: { type: string, nullable: true }
+        status: { type: string, example: "aktif" }
+        created_at: { type: string, nullable: true }
+        updated_at: { type: string, nullable: true }
+    EventInput:
+      type: object
+      required: [nama, jenis, tanggal_mulai, tanggal_selesai]
+      properties:
+        nama: { type: string, maxLength: 150 }
+        jenis: { type: string, maxLength: 100 }
+        tanggal_mulai: { type: string, format: date }
+        tanggal_selesai: { type: string, format: date }
+        deskripsi: { type: string, nullable: true }
+        status: { type: string, enum: [aktif, hide], default: aktif }
+    Kurban:
+      type: object
+      properties:
+        id: { type: integer }
+        tracking_code: { type: string, example: "KRB-2026-084" }
+        jenis_hewan: { type: string, enum: [kambing, sapi] }
+        tipe_paket: { type: string, enum: [standar, premium, patungan, utuh] }
+        nominal: { type: number }
+        atas_nama: { type: string }
+        opsi_daging: { type: string, enum: [sepertiga, paha, diserahkan] }
+        status: { type: string, enum: [pendaftaran, tiba, penyembelihan, siap_diambil, selesai] }
+    KurbanCoupon:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string, example: "DKH-2026-001" }
+        status: { type: string }
+        expired_at: { type: string, nullable: true }
+        mustahik:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            nama: { type: string }
+            kontak: { type: string }
+            alamat: { type: string }
+        kurban:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            tracking_code: { type: string }
+            jenis_hewan: { type: string }
+    KurbanSummary:
+      type: object
+      description: "Data rekapitulasi program kurban (isi dinamis dari KurbanDistribusiService)"
+      additionalProperties: true
+    ValidateCouponResponse:
+      type: object
+      properties:
+        status: { type: string, example: success }
+        valid: { type: boolean, example: true }
+        coupon_status: { type: string, example: tersedia }
+        message: { type: string }
+        data:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            code: { type: string }
+            status: { type: string }
+            expired_at: { type: string, nullable: true }
+            mustahik:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                nama: { type: string }
+                kontak: { type: string }
+                tanggungan: { type: integer }
+                alamat: { type: string }
+            kurban:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                tracking_code: { type: string }
+                jenis_hewan: { type: string }
+
+  responses:
+    ValidationError:
+      description: Validasi gagal (422)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: { type: string, example: error }
+              message: { type: string, example: "The given data was invalid." }
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: { type: string }
+    Unauthorized:
+      description: "X-Admin-Key salah/tidak ada (401)"
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: { type: string, example: error }
+              message: { type: string, example: "Unauthorized" }
+    Forbidden:
+      description: "Nomor pengirim bukan super_admin/marbot terdaftar (403)"
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: { type: string, example: error }
+              message: { type: string, example: "Forbidden: pengirim tidak memiliki hak akses" }
+    NotFound:
+      description: Data tidak ditemukan (404)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status: { type: string, example: error }
+              message: { type: string, example: "Data tidak ditemukan" }
